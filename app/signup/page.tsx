@@ -83,8 +83,17 @@ export default function SignupPage() {
                   {...register("email", {
                     required: "Email is required",
                     pattern: {
-                      value: /^\S+@\S+$/i,
-                      message: "Invalid email address",
+                      value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/i,
+                      message: "Please enter a valid email address",
+                    },
+                    validate: (value) => {
+                      const lower = value.trim().toLowerCase();
+
+                      if (lower.endsWith(".con")) {
+                        return "Email domain looks incorrect ('.con'). Did you mean '.com'?";
+                      }
+
+                      return true;
                     },
                   })}
                   type="email"
@@ -106,10 +115,21 @@ export default function SignupPage() {
                     },
                     validate: {
                       notCommon: (value) => {
-                        const commonPasswords = ["password", "12345678", "qwerty"];
-                        return !commonPasswords.includes(value.toLowerCase()) || "Password is too common";
+                        const commonPasswords = ["password", "12345678", "qwerty", "letmein", "admin"];
+                        return (
+                          !commonPasswords.includes(value.toLowerCase()) ||
+                          "Password is too common"
+                        );
                       },
-                      hasNumber: (value) => /\d/.test(value) || "Password must contain a number",
+                      hasLower: (value) =>
+                        /[a-z]/.test(value) || "Password must contain a lowercase letter",
+                      hasUpper: (value) =>
+                        /[A-Z]/.test(value) || "Password must contain an uppercase letter",
+                      hasNumber: (value) =>
+                        /\d/.test(value) || "Password must contain a number",
+                      hasSpecial: (value) =>
+                        /[^A-Za-z0-9]/.test(value) ||
+                        "Password must contain a special character",
                     },
                   })}
                   type="password"
@@ -172,9 +192,21 @@ export default function SignupPage() {
                 <input
                   {...register("phoneNumber", {
                     required: "Phone number is required",
-                    pattern: {
-                      value: /^\d{10}$/,
-                      message: "Phone number must be 10 digits",
+                    validate: (value) => {
+                      const trimmed = value.trim();
+
+                      // Allow standard 10-digit US numbers
+                      const is10DigitUS = /^\d{10}$/.test(trimmed);
+
+                      // Allow international numbers in E.164 format
+                      // Must start with + and have 8 to 15 digits
+                      const isE164 = /^\+[1-9]\d{7,14}$/.test(trimmed);
+
+                      if (!is10DigitUS && !isE164) {
+                        return "Enter a valid US or international phone number (E.164 format)";
+                      }
+
+                      return true;
                     },
                   })}
                   type="tel"
@@ -189,7 +221,33 @@ export default function SignupPage() {
                   Date of Birth
                 </label>
                 <input
-                  {...register("dateOfBirth", { required: "Date of birth is required" })}
+                  {...register("dateOfBirth", {
+                    required: "Date of birth is required",
+                    validate: (value) => {
+                      const dob = new Date(value);
+                      const today = new Date();
+
+                      // Prevent future dates
+                      if (dob > today) {
+                        return "Date of birth cannot be in the future";
+                      }
+
+                      // Age check (must be 18+)
+                      const age = today.getFullYear() - dob.getFullYear();
+                      const monthDiff = today.getMonth() - dob.getMonth();
+                      const dayDiff = today.getDate() - dob.getDate();
+
+                      const isUnder18 =
+                        age < 18 ||
+                        (age === 18 && (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)));
+
+                      if (isUnder18) {
+                        return "You must be at least 18 years old";
+                      }
+
+                      return true;
+                    },
+                  })}
                   type="date"
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
                 />
@@ -252,8 +310,20 @@ export default function SignupPage() {
                     {...register("state", {
                       required: "State is required",
                       pattern: {
-                        value: /^[A-Z]{2}$/,
+                        value: /^[A-Za-z]{2}$/,
                         message: "Use 2-letter state code",
+                      },
+                      validate: (value) => {
+                        const validStates = [
+                          "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA",
+                          "HI","ID","IL","IN","IA","KS","KY","LA","ME","MD",
+                          "MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
+                          "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC",
+                          "SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
+                          "DC"
+                        ];
+
+                        return validStates.includes(value.toUpperCase()) || "Invalid state code";
                       },
                     })}
                     type="text"

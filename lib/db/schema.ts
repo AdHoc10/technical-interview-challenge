@@ -9,6 +9,7 @@ export const users = sqliteTable("users", {
   lastName: text("last_name").notNull(),
   phoneNumber: text("phone_number").notNull(),
   dateOfBirth: text("date_of_birth").notNull(),
+  // Stores a bcrypt hash of the SSN, not the plaintext value
   ssn: text("ssn").notNull(),
   address: text("address").notNull(),
   city: text("city").notNull(),

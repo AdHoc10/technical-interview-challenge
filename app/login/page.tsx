@@ -49,8 +49,17 @@ export default function LoginPage() {
                 {...register("email", {
                   required: "Email is required",
                   pattern: {
-                    value: /^\S+@\S+$/i,
-                    message: "Invalid email address",
+                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/i,
+                    message: "Please enter a valid email address",
+                  },
+                  validate: (value) => {
+                    const lower = value.trim().toLowerCase();
+
+                    if (lower.endsWith(".con")) {
+                      return "Email domain looks incorrect ('.con'). Did you mean '.com'?";
+                    }
+
+                    return true;
                   },
                 })}
                 type="email"

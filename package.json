@@ -19,7 +19,7 @@
     "@trpc/next": "^11.1.4",
     "@trpc/react-query": "^11.1.4",
     "@trpc/server": "^11.1.4",
-    "bcryptjs": "^3.0.2",
+    "bcryptjs": "^3.0.3",
     "better-sqlite3": "^11.10.0",
     "drizzle-orm": "^0.44.0",
     "jsonwebtoken": "^9.0.2",

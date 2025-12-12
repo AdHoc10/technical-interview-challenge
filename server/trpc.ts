@@ -48,21 +48,41 @@ export async function createContext(opts: CreateNextContextOptions | FetchCreate
   let user = null;
   if (token) {
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || "temporary-secret-for-interview") as {
-        userId: number;
-      };
+      const decoded = jwt.verify(
+        token,
+        process.env.JWT_SECRET || "temporary-secret-for-interview"
+      ) as { userId: number };
 
-      const session = await db.select().from(sessions).where(eq(sessions.token, token)).get();
+      const session = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.token, token))
+        .get();
 
-      if (session && new Date(session.expiresAt) > new Date()) {
-        user = await db.select().from(users).where(eq(users.id, decoded.userId)).get();
-        const expiresIn = new Date(session.expiresAt).getTime() - new Date().getTime();
-        if (expiresIn < 60000) {
-          console.warn("Session about to expire");
+      if (session) {
+        const now = new Date();
+        const expiresAt = new Date(session.expiresAt);
+        const expiresInMs = expiresAt.getTime() - now.getTime();
+
+        // If session is expired (now at or past expiry), treat as invalid and clean it up
+        if (expiresInMs <= 0) {
+          await db.delete(sessions).where(eq(sessions.id, session.id));
+        } else {
+          // Warn if we're within 60 seconds of expiry
+          if (expiresInMs < 60_000) {
+            console.warn("Session about to expire");
+          }
+
+          // Only set user when session is actually active
+          user = await db
+            .select()
+            .from(users)
+            .where(eq(users.id, decoded.userId))
+            .get();
         }
       }
     } catch (error) {
-      // Invalid token
+      // Invalid token – ignore and leave user as null
     }
   }
 

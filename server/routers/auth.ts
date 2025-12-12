@@ -36,9 +36,12 @@ export const authRouter = router({
 
       const hashedPassword = await bcrypt.hash(input.password, 10);
 
+      const hashedSSN = await bcrypt.hash(input.ssn, 12);
+
       await db.insert(users).values({
         ...input,
         password: hashedPassword,
+        ssn: hashedSSN,
       });
 
       // Fetch the created user
@@ -101,6 +104,9 @@ export const authRouter = router({
         });
       }
 
+      // Invalidate all existing sessions for this user before creating a new one
+      await db.delete(sessions).where(eq(sessions.userId, user.id));
+
       const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET || "temporary-secret-for-interview", {
         expiresIn: "7d",
       });
@@ -125,20 +131,8 @@ export const authRouter = router({
 
   logout: publicProcedure.mutation(async ({ ctx }) => {
     if (ctx.user) {
-      // Delete session from database
-      let token: string | undefined;
-      if ("cookies" in ctx.req) {
-        token = (ctx.req as any).cookies.session;
-      } else {
-        const cookieHeader = ctx.req.headers.get?.("cookie") || (ctx.req.headers as any).cookie;
-        token = cookieHeader
-          ?.split("; ")
-          .find((c: string) => c.startsWith("session="))
-          ?.split("=")[1];
-      }
-      if (token) {
-        await db.delete(sessions).where(eq(sessions.token, token));
-      }
+      // Delete all sessions for this user
+      await db.delete(sessions).where(eq(sessions.userId, ctx.user.id));
     }
 
     if ("setHeader" in ctx.res) {

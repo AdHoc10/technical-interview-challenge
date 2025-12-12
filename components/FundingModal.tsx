@@ -70,17 +70,25 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
               <input
                 {...register("amount", {
                   required: "Amount is required",
-                  pattern: {
-                    value: /^\d+\.?\d{0,2}$/,
-                    message: "Invalid amount format",
-                  },
-                  min: {
-                    value: 0.0,
-                    message: "Amount must be at least $0.01",
-                  },
-                  max: {
-                    value: 10000,
-                    message: "Amount cannot exceed $10,000",
+                  validate: (value) => {
+                    const trimmed = value.trim();
+
+                    const moneyRegex = /^(?:[1-9]\d*(?:\.\d{1,2})?|0\.\d{1,2}|[1-9]\d*)$/;
+
+                    if (!moneyRegex.test(trimmed)) {
+                      return "Enter a valid amount without leading zeros";
+                    }
+
+                    const num = parseFloat(trimmed);
+                    if (isNaN(num) || num <= 0) {
+                      return "Amount must be greater than $0.00";
+                    }
+
+                    if (num > 10000) {
+                      return "Amount cannot exceed $10,000";
+                    }
+
+                    return true;
                   },
                 })}
                 type="text"
@@ -112,15 +120,55 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
             <input
               {...register("accountNumber", {
                 required: `${fundingType === "card" ? "Card" : "Account"} number is required`,
-                pattern: {
-                  value: fundingType === "card" ? /^\d{16}$/ : /^\d+$/,
-                  message: fundingType === "card" ? "Card number must be 16 digits" : "Invalid account number",
-                },
-                validate: {
-                  validCard: (value) => {
-                    if (fundingType !== "card") return true;
-                    return value.startsWith("4") || value.startsWith("5") || "Invalid card number";
-                  },
+                validate: (value) => {
+                  if (fundingType !== "card") return true;
+
+                  const cleaned = value.replace(/\D/g, ""); // remove spaces/dashes
+
+                  // Length check (ISO standard: 13–19 digits)
+                  if (cleaned.length < 13 || cleaned.length > 19) {
+                    return "Card number must be between 13 and 19 digits";
+                  }
+
+                  // Luhn algorithm check
+                  let sum = 0;
+                  let shouldDouble = false;
+
+                  for (let i = cleaned.length - 1; i >= 0; i--) {
+                    let digit = parseInt(cleaned[i], 10);
+
+                    if (shouldDouble) {
+                      digit *= 2;
+                      if (digit > 9) digit -= 9;
+                    }
+
+                    sum += digit;
+                    shouldDouble = !shouldDouble;
+                  }
+
+                  if (sum % 10 !== 0) {
+                    return "Invalid card number";
+                  }
+
+                  // Card type detection
+                  const getCardType = (num: string) => {
+                    if (/^4/.test(num)) return "Visa";
+                    if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(num)) return "Mastercard";
+                    if (/^3[47]/.test(num)) return "American Express";
+                    if (/^(6011|65|64[4-9])/.test(num)) return "Discover";
+                    if (/^35(2[89]|[3-8]\d)/.test(num)) return "JCB";
+                    if (/^(30[0-5]|36|38)/.test(num)) return "Diners Club";
+                    if (/^(62212[6-9]|6221[3-9]\d|622[2-8]\d{2}|6229[01]\d|62292[0-5]|624|625|626|628[2-8])/.test(num))
+                      return "UnionPay";
+                    return null;
+                  };
+
+                  const cardType = getCardType(cleaned);
+                  if (!cardType) {
+                    return "Unsupported or invalid card type";
+                  }
+
+                  return true;
                 },
               })}
               type="text"
@@ -135,10 +183,18 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
               <label className="block text-sm font-medium text-gray-700">Routing Number</label>
               <input
                 {...register("routingNumber", {
-                  required: "Routing number is required",
-                  pattern: {
-                    value: /^\d{9}$/,
-                    message: "Routing number must be 9 digits",
+                  validate: (value) => {
+                    if (fundingType !== "bank") return true; // Not required for card funding
+
+                    if (!value || value.trim() === "") {
+                      return "Routing number is required for bank transfers";
+                    }
+
+                    if (!/^\d{9}$/.test(value)) {
+                      return "Routing number must be 9 digits";
+                    }
+
+                    return true;
                   },
                 })}
                 type="text"
